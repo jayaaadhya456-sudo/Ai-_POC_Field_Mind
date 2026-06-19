@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FieldMind AI — Dispatch Console</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">Field<span>Mind</span> AI</div>
+    <span class="badge" id="b-vertical">vertical</span>
+    <span class="badge" id="b-agent">agent</span>
+    <span class="badge" id="b-llm">LLM</span>
+    <span class="badge" id="b-maps">Maps</span>
+    <span class="badge" id="b-solver">solver</span>
+    <div class="spacer"></div>
+    <span class="badge" id="b-ws">connecting…</span>
+    <button class="ghost sm" onclick="App.reset()">↺ Reset demo</button>
+  </header>
+
+  <nav class="tabs">
+    <div class="tab active" data-view="board">Dispatcher Board</div>
+    <div class="tab" data-view="customer">Customer Portal</div>
+    <div class="tab" data-view="tech">Technician PWA</div>
+    <div class="tab" data-view="analytics">Analytics / ROI</div>
+    <div class="tab" data-view="demo">Demo Control</div>
+  </nav>
+
+  <main>
+    <!-- DISPATCHER BOARD -->
+    <section class="view active" id="view-board">
+      <div class="cols board">
+        <div class="panel">
+          <h3>Assignment queue <span id="queue-count" class="muted"></span></h3>
+          <div id="queue"></div>
+        </div>
+        <div class="panel" style="padding:8px">
+          <div class="mapwrap">
+            <svg class="map" id="board-map" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+            <div class="legend">● technician &nbsp; ◆ open job &nbsp; ★ selected</div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3>Explainability — “Why this technician?”</h3>
+          <div id="drawer"><div class="drawer-empty">Select a job in the queue to see the AI's reasoning, the objective breakdown, and the ranked alternatives.</div></div>
+          <h3 style="margin-top:16px">SLA risk</h3>
+          <div id="sla-risks"></div>
+          <h3 style="margin-top:16px">Dispatch copilot</h3>
+          <input id="assistant-q" placeholder="e.g. Which jobs are at SLA risk this afternoon?" />
+          <div style="margin-top:8px"><button class="sm" onclick="App.askAssistant()">Ask</button></div>
+          <div id="assistant-a" class="small" style="margin-top:8px; white-space:pre-wrap"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CUSTOMER PORTAL -->
+    <section class="view" id="view-customer">
+      <div class="cols" style="grid-template-columns: 1fr 1fr;">
+        <div class="panel">
+          <h2 class="section">Report a problem</h2>
+          <div class="muted small" id="cust-name" style="margin-bottom:8px"></div>
+          <textarea id="cust-text" rows="4" placeholder="Describe the issue in your own words…">My internet has been down since this morning — no lights on the box, I work from home and I'm stuck.</textarea>
+          <div style="margin-top:10px"><button onclick="App.submitRequest()">Submit request</button></div>
+          <div id="triage-result" style="margin-top:14px"></div>
+        </div>
+        <div class="panel">
+          <h2 class="section">Your service</h2>
+          <div id="track-area"><div class="muted">Submit a request to see live tracking.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TECHNICIAN PWA -->
+    <section class="view" id="view-tech">
+      <div class="cols" style="grid-template-columns: 280px 1fr;">
+        <div class="panel">
+          <h3>Technician</h3>
+          <select id="tech-select" onchange="App.loadTechJobs()"></select>
+          <div id="tech-meta" class="small muted" style="margin-top:10px"></div>
+        </div>
+        <div class="panel">
+          <h2 class="section">My optimized day</h2>
+          <div id="tech-jobs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section class="view" id="view-analytics">
+      <div class="panel scroll">
+        <div class="row between">
+          <h2 class="section">Before (manual) vs After (FieldMind AI) — same workload</h2>
+          <button class="sm ghost" onclick="App.loadAnalytics()">Refresh</button>
+        </div>
+        <div id="ba-table"></div>
+        <h2 class="section" style="margin-top:18px">Live KPIs</h2>
+        <div class="kpi" id="kpi"></div>
+        <h2 class="section" style="margin-top:18px">Manager copilot</h2>
+        <button class="sm" onclick="App.managerSummary()">Summarize the morning + flag risks</button>
+        <div id="mgr-summary" class="small" style="margin-top:10px; white-space:pre-wrap"></div>
+      </div>
+    </section>
+
+    <!-- DEMO CONTROL -->
+    <section class="view" id="view-demo">
+      <div class="cols" style="grid-template-columns: 1fr 1fr;">
+        <div class="panel">
+          <h2 class="section">Scripted disruptions (Scene 7)</h2>
+          <div class="flex">
+            <button class="bad" onclick="App.disrupt('emergency')">🚨 Emergency (P1)</button>
+            <button class="warn" onclick="App.disrupt('traffic_incident')">🚦 Traffic incident</button>
+            <button class="warn" onclick="App.disrupt('sick_leave')">🤒 Sick leave</button>
+            <button class="ghost" onclick="App.disrupt('reschedule')">📅 Reschedule</button>
+          </div>
+          <div id="disrupt-result" class="small" style="margin-top:12px; white-space:pre-wrap"></div>
+          <h2 class="section" style="margin-top:18px">Vertical pack</h2>
+          <div class="flex">
+            <button class="ghost sm" onclick="App.reset('telecom')">Telecom</button>
+            <button class="ghost sm" onclick="App.reset('hvac')">HVAC</button>
+            <button class="ghost sm" onclick="App.reset('utilities')">Utilities</button>
+          </div>
+          <div id="state-box" class="small muted" style="margin-top:12px"></div>
+        </div>
+        <div class="panel">
+          <h3>Live event stream (WebSocket)</h3>
+          <div class="eventlog" id="eventlog"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
