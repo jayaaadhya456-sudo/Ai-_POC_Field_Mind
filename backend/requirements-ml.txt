@@ -1,0 +1,10 @@
+# Optional ML stack — install for real RAG grounding + CP-SAT batch optimization.
+# The POC works without these (rag.py and solve.py have pure-Python fallbacks),
+# but installing them turns on ChromaDB semantic retrieval and OR-Tools.
+#
+#   pip install -r requirements-ml.txt
+#
+# Note: these pull in torch (~200MB+) and a ~90MB embedding model on first use.
+chromadb==0.5.23
+sentence-transformers==3.3.1
+ortools==9.11.4210

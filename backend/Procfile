@@ -1,0 +1,4 @@
+api:    uvicorn app.main:app --port 8080
+events: python -m app.workers.disruption_worker
+corr:   python -m app.workers.correlation_worker
+sla:    python -m app.workers.sla_timer_scan

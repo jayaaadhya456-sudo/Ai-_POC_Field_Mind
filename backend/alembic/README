@@ -1,0 +1,7 @@
+Alembic migrations for FieldMind.
+
+  alembic upgrade head                       # apply all migrations
+  alembic revision --autogenerate -m "msg"   # create a new migration from model changes
+  alembic check                              # CI guard: fails if models drift from migrations
+
+The DB URL is taken from app.config (env / .env), not from alembic.ini.

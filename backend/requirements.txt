@@ -1,0 +1,25 @@
+# FieldMind POC — backend dependencies (core, lightweight, installs in <1 min).
+# The heavy/optional ML stack (ChromaDB + sentence-transformers + OR-Tools) lives
+# in requirements-ml.txt. The POC runs fully without it: RAG falls back to a
+# deterministic keyword retriever and the solver uses SciPy's Hungarian assignment.
+
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+SQLAlchemy==2.0.36
+alembic==1.14.0
+psycopg[binary]==3.2.3
+bcrypt==4.2.1
+redis==5.2.1
+python-dotenv==1.0.1
+PyJWT==2.10.1
+structlog==24.4.0
+numpy==2.2.1
+scipy==1.15.0
+Faker==33.1.0
+anthropic==0.42.0
+httpx==0.28.1
+
+# --- test / dev ---
+pytest==8.3.4

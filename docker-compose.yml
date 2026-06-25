@@ -1,0 +1,96 @@
+# FieldMind — local stack.
+#
+#   docker compose up -d                     # just Postgres + Redis (lightweight; run backend/frontend natively)
+#   docker compose --profile app up -d --build   # the WHOLE stack in containers (api + workers + frontend)
+#   docker compose --profile app run --rm api python -m scripts.seed   # seed inside the container
+#
+# Default (no profile) starts only the two stateful services so the native dev
+# loop stays fast. The "app" profile adds the API, workers, and the built frontend.
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+psycopg://fieldmind:change-me@postgres:5432/fieldmind
+  REDIS_URL: redis://redis:6379/0
+  LLM_MODE: stub
+  AUTO_CREATE_TABLES: "false"        # api runs `alembic upgrade head` instead
+  DEMO_MODE: "true"
+  CORS_ORIGINS: "http://localhost:5173"
+  JWT_SECRET: change-me-in-production
+  OPTIMIZER_SEED: "42"
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: fieldmind-postgres
+    environment:
+      POSTGRES_USER: fieldmind
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: fieldmind
+    ports:
+      - "5432:5432"
+    volumes:
+      - fieldmind_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fieldmind -d fieldmind"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: fieldmind-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    image: fieldmind-backend:local
+    container_name: fieldmind-api
+    profiles: ["app"]
+    environment: *backend-env
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker-disruption:
+    image: fieldmind-backend:local
+    container_name: fieldmind-worker-disruption
+    profiles: ["app"]
+    environment: *backend-env
+    command: python -m app.workers.disruption_worker
+    depends_on:
+      api: { condition: service_started }
+
+  worker-correlation:
+    image: fieldmind-backend:local
+    container_name: fieldmind-worker-correlation
+    profiles: ["app"]
+    environment: *backend-env
+    command: python -m app.workers.correlation_worker
+    depends_on:
+      api: { condition: service_started }
+
+  frontend:
+    build: ./frontend
+    image: fieldmind-frontend:local
+    container_name: fieldmind-frontend
+    profiles: ["app"]
+    ports:
+      - "5173:80"
+    depends_on:
+      api: { condition: service_started }
+
+volumes:
+  fieldmind_pgdata:

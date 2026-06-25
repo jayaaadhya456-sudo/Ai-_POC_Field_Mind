@@ -1,0 +1,30 @@
+# ---- Secrets / env (NEVER commit) ----
+.env
+*.env
+!.env.example
+backend/.env
+frontend/.env.local
+
+# ---- Python ----
+backend/.venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+backend/chroma_db/
+backend/llm_cache.json
+
+# ---- Node / frontend ----
+frontend/node_modules/
+frontend/dist/
+frontend/src/lib/generated/
+frontend/playwright-report/
+frontend/test-results/
+
+# ---- Editors / OS ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
