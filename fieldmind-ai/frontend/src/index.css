@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: linear-gradient(160deg, #0b1020, #0d1430);
+  color: #e7ecf6;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-thumb { background: #273354; border-radius: 6px; }
+
+@layer components {
+  .card { @apply bg-panel2 border border-line rounded-xl p-3; }
+  .panel { @apply bg-panel border border-line rounded-xl p-4 overflow-auto h-full; }
+  .btn { @apply bg-accent text-white rounded-lg px-3.5 py-2 text-sm font-semibold hover:brightness-110 transition; }
+  .btn-ghost { @apply bg-transparent border border-line text-[#e7ecf6] rounded-lg px-3.5 py-2 text-sm font-semibold hover:bg-panel2 transition; }
+  .btn-sm { @apply px-2.5 py-1 text-xs; }
+  .pill { @apply text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wide; }
+  .tag { @apply text-[11px] px-1.5 py-0.5 rounded bg-[#223056] text-muted; }
+  .h3 { @apply text-xs uppercase tracking-wider text-muted mb-2 font-semibold; }
+  .input { @apply w-full bg-panel2 border border-line rounded-lg p-2.5 text-sm text-[#e7ecf6] outline-none focus:border-accent; }
+}
+.maplibregl-popup-content { background:#1b2440; color:#e7ecf6; border:1px solid #273354; border-radius:8px; font-size:12px; }
+.maplibregl-popup-tip { border-top-color:#1b2440 !important; border-bottom-color:#1b2440 !important; }
+.marker-dot { width:14px; height:14px; border-radius:50%; border:2px solid #0b1020; cursor:pointer; }
+.marker-job { width:14px; height:14px; transform:rotate(45deg); border:2px solid #0b1020; cursor:pointer; }
