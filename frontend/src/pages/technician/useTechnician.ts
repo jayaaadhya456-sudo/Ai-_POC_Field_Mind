@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 const KEY = "fm.techId";
 const NAME = "fm.techName";
+const GPS = "fm.gpsEnabled";
 
 export function selectedTechId(): string | null {
   return localStorage.getItem(KEY);
@@ -19,11 +20,21 @@ export function clearTechnician() {
   localStorage.removeItem(NAME);
 }
 
+// GPS sharing is OPT-IN (default off) so simply opening the app never overwrites
+// the seeded technician positions with the browser's real location.
+export function gpsEnabled(): boolean {
+  return localStorage.getItem(GPS) === "1";
+}
+export function setGpsEnabled(on: boolean) {
+  localStorage.setItem(GPS, on ? "1" : "0");
+}
+
 // Report GPS to the backend on a timer (feeds the disruption detector).
-export function useGpsPing(techId: string | null, intervalMs = 30000) {
+// Only runs when the technician has explicitly enabled location sharing.
+export function useGpsPing(techId: string | null, enabled: boolean, intervalMs = 30000) {
   const [last, setLast] = useState<string | null>(null);
   useEffect(() => {
-    if (!techId || !("geolocation" in navigator)) return;
+    if (!enabled || !techId || !("geolocation" in navigator)) return;
     let timer: number;
     const ping = () => {
       navigator.geolocation.getCurrentPosition(
@@ -38,6 +49,6 @@ export function useGpsPing(techId: string | null, intervalMs = 30000) {
     ping();
     timer = window.setInterval(ping, intervalMs);
     return () => window.clearInterval(timer);
-  }, [techId, intervalMs]);
+  }, [techId, enabled, intervalMs]);
   return last;
 }

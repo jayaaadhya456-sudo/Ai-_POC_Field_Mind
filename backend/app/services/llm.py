@@ -99,94 +99,50 @@ def _kw(text: str, *words: str) -> bool:
     return any(w in t for w in words)
 
 
+def _match_rule(raw: str, domain):
+    """First domain rule whose keywords appear in the text, else the fallback rule."""
+    for rule in domain.extract_rules:
+        if _kw(raw, *rule.keywords):
+            return rule
+    return domain.fallback_rule
+
+
 def _stub_extract(raw: str, ctx: dict) -> dict:
-    downstream = int(ctx.get("downstream_customers", 1))
-    backhaul = bool(ctx.get("is_backhaul", False))
+    """Deterministic, keyword-driven understanding for the active domain pack.
 
-    if _kw(raw, "los", "rotes licht", "rotes los", "red light", "lumière rouge", "voyant rouge"):
-        issue = {"value": "Connectivity – FTTH LOS Fault", "taxonomy_id": "CONN.OPT.LOS", "confidence": 0.94}
-        causes = [
-            {"value": "Fibre break", "confidence": 0.55},
-            {"value": "ONT optical failure", "confidence": 0.30},
-            {"value": "Power failure", "confidence": 0.15},
-        ]
-        skills = [{"code": "FTTH_CERTIFIED", "confidence": 0.95}, {"code": "OTDR", "confidence": 0.88}]
-        parts = [{"code": "FPC-SC-2M", "confidence": 0.85}, {"code": "ONT-XG-440", "confidence": 0.72}]
-        priority = {"value": "P1", "confidence": 0.90, "drivers": ["full_outage", "repeat_fault_30d", "residential"]}
-        dur = {"value": 105, "range": [90, 120], "confidence": 0.79}
-        revenue = "high" if (downstream > 100 or backhaul) else "medium"
-    elif _kw(raw, "mpls", "sd-wan", "sdwan", "enterprise circuit", "bgp", "leased line"):
-        issue = {"value": "Enterprise – MPLS Circuit Down", "taxonomy_id": "ENT.MPLS.DOWN", "confidence": 0.88}
-        causes = [
-            {"value": "PE router port failure", "confidence": 0.50},
-            {"value": "Last-mile fibre fault", "confidence": 0.35},
-            {"value": "Config / BGP session drop", "confidence": 0.15},
-        ]
-        skills = [{"code": "MPLS", "confidence": 0.92}, {"code": "ENTERPRISE_ROUTING", "confidence": 0.80}]
-        parts = [{"code": "SFP-10G-LR", "confidence": 0.70}]
-        priority = {"value": "P1", "confidence": 0.86, "drivers": ["enterprise_sla", "full_outage"]}
-        dur = {"value": 120, "range": [90, 180], "confidence": 0.72}
-        revenue = "high"
-    elif _kw(raw, "tower", "5g", "4g", "lte", "rf", "antenna", "site down"):
-        issue = {"value": "Mobile – Tower RF Degradation", "taxonomy_id": "MOB.RF.DEGRADE", "confidence": 0.83}
-        causes = [
-            {"value": "RF module fault", "confidence": 0.45},
-            {"value": "Backhaul degradation", "confidence": 0.35},
-            {"value": "Power/battery issue", "confidence": 0.20},
-        ]
-        skills = [{"code": "TOWER_RF", "confidence": 0.90}, {"code": "NR_5G", "confidence": 0.75}]
-        parts = [{"code": "RF-JUMPER-1M", "confidence": 0.60}]
-        priority = {"value": "P2", "confidence": 0.78, "drivers": ["partial_degradation", "backhaul_risk"]}
-        dur = {"value": 150, "range": [120, 240], "confidence": 0.68}
-        revenue = "high" if backhaul else "medium"
-    elif _kw(raw, "slow", "langsam", "lent", "intermittent", "drops", "instabil"):
-        issue = {"value": "Broadband – Intermittent / Slow", "taxonomy_id": "BB.DEGRADE.SLOW", "confidence": 0.71}
-        causes = [
-            {"value": "Line attenuation / CPE", "confidence": 0.50},
-            {"value": "Contention / upstream", "confidence": 0.30},
-            {"value": "Wi-Fi local issue", "confidence": 0.20},
-        ]
-        skills = [{"code": "CPE_CONFIG", "confidence": 0.80}, {"code": "INSTALL_RESIDENTIAL", "confidence": 0.65}]
-        parts = [{"code": "CPE-RTR-AX", "confidence": 0.55}]
-        priority = {"value": "P3", "confidence": 0.70, "drivers": ["degraded_not_down"]}
-        dur = {"value": 75, "range": [45, 100], "confidence": 0.62}
-        revenue = "low"
-    else:
-        issue = {"value": "General – Service Affecting (unclassified)", "taxonomy_id": "GEN.SVC.UNKNOWN", "confidence": 0.55}
-        causes = [
-            {"value": "Requires diagnosis on site", "confidence": 0.60},
-            {"value": "CPE / local fault", "confidence": 0.40},
-        ]
-        skills = [{"code": "INSTALL_RESIDENTIAL", "confidence": 0.60}]
-        parts = [{"code": "CPE-RTR-AX", "confidence": 0.45}]
-        priority = {"value": "P3", "confidence": 0.58, "drivers": ["insufficient_detail"]}
-        dur = {"value": 90, "range": [60, 120], "confidence": 0.50}
-        revenue = "low"
+    The pack supplies the keyword->understanding rules and the impact model; the
+    flag/repeat logic and the contract shape are domain-neutral. Behaviour for
+    DOMAIN=telecom is identical to the original hand-written branches.
+    """
+    from app.domains import get_domain
 
-    enterprise_affected = max(0, downstream // 25) if revenue != "low" else 0
-    network_impact = {
-        "estimated_customers_affected": downstream,
-        "enterprise_customers": enterprise_affected,
-        "tower_backhaul_impacted": backhaul,
-        "revenue_risk": revenue,
-    }
-    flags = []
+    domain = get_domain()
+    rule = _match_rule(raw, domain)
+
+    priority = {**rule.priority, "drivers": list(rule.priority.get("drivers", []))}
+    flags: list[str] = []
     if priority["value"] == "P1":
         flags.append("escalation_candidate")
     if "repeat_fault_30d" in priority.get("drivers", []):
         flags.append("repeat_issue_2x_30d")
 
-    return {
-        "issue_type": issue,
-        "root_cause_candidates": causes,
+    extracted = {
+        "issue_type": dict(rule.issue),
+        "root_cause_candidates": [dict(c) for c in rule.causes],
         "priority": priority,
-        "required_skills": skills,
-        "est_duration_min": dur,
-        "spare_parts": parts,
-        "network_impact": network_impact,
+        "required_skills": [dict(s) for s in rule.skills],
+        "est_duration_min": {**rule.duration, "range": list(rule.duration.get("range", []))},
+        "spare_parts": [dict(p) for p in rule.parts],
         "repeat_failure_probability": 0.82 if "repeat_issue_2x_30d" in flags else 0.18,
         "flags": flags,
+        "_revenue_rule": rule.revenue_rule,
     }
+
+    imp = domain.impact_fn(extracted, ctx)
+    extracted.pop("_revenue_rule", None)
+    extracted["impact"] = imp["impact"]
+    extracted["network_impact"] = imp["network_impact"]
+    return extracted
 
 
 # ---------------------------------------------------------------------------

@@ -2,21 +2,35 @@ import { ConfidenceChip } from "@/components/ConfidenceChip";
 import { PriorityPill } from "@/components/PriorityPill";
 import { RoutingBadge } from "@/components/RoutingBadge";
 import { SLATimer } from "@/components/SLATimer";
-import { WorkOrders, type QueueItem } from "@/lib/api";
+import { Demo, WorkOrders, type QueueItem } from "@/lib/api";
 import { ago } from "@/lib/format";
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronRight, Search } from "lucide-react";
+import { useConfig } from "@/lib/useConfig";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ChevronRight, Loader2, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
-const ZONES = ["", "DE-MUC-01", "DE-MUC-02", "DE-BER-03", "FR-PAR-04", "FR-LYO-05"];
 const STATUSES = ["", "received", "understood", "dispatched", "triage"];
 
 export function QueuePage() {
   const nav = useNavigate();
+  const qc = useQueryClient();
+  const { brand, zones, domain, domains } = useConfig();
+  const zoneOptions = ["", ...zones];
   const [zone, setZone] = useState("");
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
+
+  // In-app client switcher: flips the active domain pack + regenerates its world,
+  // then refetches everything (config branding, zones, queue) — no docker editing.
+  const switchClient = useMutation({
+    mutationFn: (d: string) => Demo.switchDomain(d),
+    onSuccess: () => {
+      setZone("");
+      setStatus("");
+      qc.invalidateQueries();
+    },
+  });
 
   const { data = [], isLoading } = useQuery({
     queryKey: ["work-orders", zone, status],
@@ -61,8 +75,8 @@ export function QueuePage() {
           />
         </div>
         <select value={zone} onChange={(e) => setZone(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
-          {ZONES.map((z) => (
-            <option key={z} value={z}>{z || "All zones"}</option>
+          {zoneOptions.map((z) => (
+            <option key={z} value={z}>{z || `All ${brand.zone_label.toLowerCase()}s`}</option>
           ))}
         </select>
         <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
@@ -70,6 +84,28 @@ export function QueuePage() {
             <option key={s} value={s}>{s || "All statuses"}</option>
           ))}
         </select>
+
+        {/* Client (domain) switcher — flips the whole app + data, no docker editing */}
+        {domains.length > 1 && (
+          <div className="ml-auto flex items-center gap-2">
+            {switchClient.isPending && (
+              <span className="flex items-center gap-1 text-xs text-slate-500">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Switching…
+              </span>
+            )}
+            <select
+              value={domain}
+              disabled={switchClient.isPending}
+              onChange={(e) => switchClient.mutate(e.target.value)}
+              title="Switch client"
+              className="rounded-lg border border-brand/40 bg-brand/5 px-3 py-2 text-sm font-medium text-brand focus:border-brand focus:outline-none disabled:opacity-50"
+            >
+              {domains.map((d) => (
+                <option key={d.key} value={d.key}>Client: {d.label}</option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">

@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { Sidebar } from "./components/Sidebar";
 import { ToastProvider } from "./components/Toast";
 import { isAuthed } from "./lib/auth";
+import { useConfig } from "./lib/useConfig";
 import { DispatchConsolePage } from "./pages/dispatcher/DispatchConsolePage";
 import { IncidentsPage } from "./pages/dispatcher/IncidentsPage";
 import { LoginPage } from "./pages/dispatcher/LoginPage";
@@ -26,6 +28,10 @@ function DispatcherShell() {
 }
 
 export default function App() {
+  const { brand } = useConfig();
+  useEffect(() => {
+    document.title = `${brand.name} — ${brand.tagline}`;
+  }, [brand.name, brand.tagline]);
   return (
     <ToastProvider>
       <Routes>

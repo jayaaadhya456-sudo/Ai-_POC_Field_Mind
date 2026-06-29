@@ -4,6 +4,7 @@ import { RoutingBadge } from "@/components/RoutingBadge";
 import { useToast } from "@/components/Toast";
 import { WorkOrders, type Understanding } from "@/lib/api";
 import { mins, pct } from "@/lib/format";
+import { useConfig } from "@/lib/useConfig";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ShieldAlert } from "lucide-react";
 import { useEffect } from "react";
@@ -26,6 +27,7 @@ export function UnderstandingConsolePage() {
   const nav = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
+  const { brand } = useConfig();
 
   const { data: wo, isLoading } = useQuery({
     queryKey: ["work-order", id],
@@ -118,14 +120,25 @@ export function UnderstandingConsolePage() {
                 </div>
               </Field>
 
-              {/* network impact */}
+              {/* impact (domain-neutral: telecom customers / renewable kW / facilities occupants) */}
               <div className="mt-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900 ring-1 ring-amber-100">
-                <div className="mb-1 font-semibold">Network impact</div>
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="font-semibold">{brand.impact_title}</span>
+                  {u.impact?.headline && <span className="font-semibold">{u.impact.headline}</span>}
+                </div>
                 <div className="grid grid-cols-2 gap-1">
-                  <span>Customers affected: <b>{u.network_impact.estimated_customers_affected}</b></span>
-                  <span>Enterprise: <b>{u.network_impact.enterprise_customers}</b></span>
-                  <span>Backhaul: <b>{u.network_impact.tower_backhaul_impacted ? "yes" : "no"}</b></span>
-                  <span>Revenue risk: <b className="uppercase">{u.network_impact.revenue_risk}</b></span>
+                  {u.impact
+                    ? u.impact.factors.map((f, i) => (
+                        <span key={i}>{f.label}: <b>{f.value}</b></span>
+                      ))
+                    : (
+                      <>
+                        <span>Customers affected: <b>{u.network_impact.estimated_customers_affected}</b></span>
+                        <span>Enterprise: <b>{u.network_impact.enterprise_customers}</b></span>
+                        <span>Backhaul: <b>{u.network_impact.tower_backhaul_impacted ? "yes" : "no"}</b></span>
+                        <span>Revenue risk: <b className="uppercase">{u.network_impact.revenue_risk}</b></span>
+                      </>
+                    )}
                 </div>
               </div>
 

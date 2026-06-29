@@ -63,6 +63,22 @@ class NetworkImpact(BaseModel):
     revenue_risk: Literal["low", "medium", "high"] = "low"
 
 
+class ImpactFactor(BaseModel):
+    label: str
+    value: str
+
+
+class Impact(BaseModel):
+    """Domain-neutral impact summary produced by the active domain pack's impact_fn.
+
+    Telecom: customers affected; renewable: kW generation at risk; facilities:
+    occupants / life-safety. The UI renders `factors` as a label/value grid.
+    """
+    headline: str = ""
+    severity: Literal["low", "medium", "high"] = "low"
+    factors: list[ImpactFactor] = Field(default_factory=list)
+
+
 class DispatchReadiness(BaseModel):
     score: float = Field(ge=0.0, le=1.0)
     blockers: list[str] = Field(default_factory=list)
@@ -79,7 +95,8 @@ class Understanding(BaseModel):
     required_skills: list[SkillReq] = Field(default_factory=list)
     est_duration_min: DurationEst
     spare_parts: list[SparePart] = Field(default_factory=list)
-    network_impact: NetworkImpact = Field(default_factory=NetworkImpact)
+    network_impact: NetworkImpact = Field(default_factory=NetworkImpact)  # legacy/back-compat
+    impact: Impact | None = None  # domain-neutral impact (preferred; rendered by the UI)
     repeat_failure_probability: float = Field(default=0.0, ge=0.0, le=1.0)
     dispatch_readiness: DispatchReadiness
     flags: list[str] = Field(default_factory=list)
@@ -162,7 +179,7 @@ class LoginResponse(BaseModel):
 
 class CreateWorkOrder(BaseModel):
     site_id: str
-    source_channel: Literal["web", "ivr", "email", "chatbot", "noc"]
+    source_channel: str  # domain-driven (telecom: web/ivr/...; renewable: scada/email/...)
     raw_text: str
 
 

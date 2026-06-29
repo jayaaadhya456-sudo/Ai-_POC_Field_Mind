@@ -46,6 +46,11 @@ export interface Understanding {
     tower_backhaul_impacted: boolean;
     revenue_risk: string;
   };
+  impact?: {
+    headline: string;
+    severity: "low" | "medium" | "high";
+    factors: { label: string; value: string }[];
+  };
   repeat_failure_probability: number;
   dispatch_readiness: { score: number; blockers: string[] };
   flags: string[];
@@ -175,6 +180,25 @@ export interface TechAssignment {
 // ---------------------------------------------------------------------------
 // Endpoints
 // ---------------------------------------------------------------------------
+export interface AppConfig {
+  domain: string;
+  brand: {
+    name: string;
+    tagline: string;
+    domain_label: string;
+    zone_label: string;
+    impact_title: string;
+    kpi_label: string;
+    asset_word: string;
+  };
+  zones: string[];
+  domains: { key: string; label: string }[];
+}
+
+export const Config = {
+  get: () => api.get<AppConfig>("/api/v1/config").then((r) => r.data),
+};
+
 export const Auth = {
   login: (email: string, password: string) =>
     api.post<{ access_token: string; role: string; expires_in: number }>("/api/v1/auth/login", { email, password }),
@@ -192,11 +216,18 @@ export const WorkOrders = {
     api.post<{ work_order_id: string; status: string }>("/api/v1/work-orders", { site_id, source_channel, raw_text }).then((r) => r.data),
 };
 
+export interface StatusUpdateResponse {
+  state: string;
+  disruption_event_id?: string;
+  reassigned_to?: { id: string; name: string };
+  new_assignment_id?: string;
+}
+
 export const Assignments = {
   create: (work_order_id: string, technician_id: string, is_override = false) =>
     api.post<{ assignment_id: string; state: string }>("/api/v1/assignments", { work_order_id, technician_id, is_override }),
   setStatus: (id: string, to_state: string, reason?: string) =>
-    api.patch(`/api/v1/assignments/${id}/status`, { to_state, reason }).then((r) => r.data),
+    api.patch<StatusUpdateResponse>(`/api/v1/assignments/${id}/status`, { to_state, reason }).then((r) => r.data),
 };
 
 export const Reschedule = {
@@ -251,6 +282,7 @@ export const Outcomes = {
 export const Demo = {
   injectMassOutage: () => api.post("/api/v1/demo/inject-mass-outage").then((r) => r.data),
   injectEmergency: () => api.post<{ work_order_id: string; event_id: string; zone: string }>("/api/v1/demo/inject-emergency").then((r) => r.data),
+  switchDomain: (domain: string) => api.post<{ domain: string }>("/api/v1/demo/switch-domain", { domain }).then((r) => r.data),
 };
 
 export default api;

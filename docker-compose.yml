@@ -11,11 +11,13 @@ x-backend-env: &backend-env
   DATABASE_URL: postgresql+psycopg://fieldmind:change-me@postgres:5432/fieldmind
   REDIS_URL: redis://redis:6379/0
   LLM_MODE: stub
+  DOMAIN: renewable        # industry pack: telecom | renewable (Vena) | facilities (Alghanim)
   AUTO_CREATE_TABLES: "false"        # api runs `alembic upgrade head` instead
   DEMO_MODE: "true"
   CORS_ORIGINS: "http://localhost:5173"
   JWT_SECRET: change-me-in-production
   OPTIMIZER_SEED: "42"
+  AUTO_REASSIGN_ON_DECLINE: "true"
 
 services:
   postgres:

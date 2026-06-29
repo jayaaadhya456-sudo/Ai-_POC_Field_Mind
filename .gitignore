@@ -19,6 +19,7 @@ backend/llm_cache.json
 # ---- Node / frontend ----
 frontend/node_modules/
 frontend/dist/
+frontend/tsconfig.tsbuildinfo
 frontend/src/lib/generated/
 frontend/playwright-report/
 frontend/test-results/

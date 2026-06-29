@@ -38,11 +38,16 @@ export function TechnicianJobDetailPage() {
 
   const setStatus = useMutation({
     mutationFn: ({ to, reason }: { to: string; reason?: string }) => Assignments.setStatus(id, to, reason),
-    onSuccess: (_d, vars) => {
+    onSuccess: (data, vars) => {
       invalidate();
       if (vars.to === "declined") {
-        toast("Declined — dispatch notified, Agent 3 will reassign.", "info");
-        setTimeout(() => nav("/t"), 700);
+        toast(
+          data?.reassigned_to
+            ? `Declined — auto-reassigned to ${data.reassigned_to.name}.`
+            : "Declined — no eligible technician, returned to dispatch queue.",
+          "info",
+        );
+        setTimeout(() => nav("/t"), 900);
       } else if (vars.to === "completed") {
         setCompleteOpen(true);
       } else {

@@ -25,6 +25,7 @@ from app.agents.understanding import run_understanding
 from app.auth import ensure_demo_users
 from app.config import settings
 from app.db import Base, SessionLocal, engine
+from app.domains import get_domain
 from app.repo import build_understanding_ctx, sla_lookup_factory
 from app.services.llm import build_extract_fn
 
@@ -33,107 +34,9 @@ random.seed(SEED)
 fake = Faker(["de_DE", "fr_FR", "en_GB"])
 Faker.seed(SEED)
 
-# --- Reference data ---------------------------------------------------------
-SKILLS = [
-    ("FTTH_CERTIFIED", "FTTH Certified", "fiber"),
-    ("GPON", "GPON", "fiber"),
-    ("OTDR", "OTDR Testing", "fiber"),
-    ("FIBER_SPLICING", "Fibre Splicing", "fiber"),
-    ("MPLS", "MPLS", "enterprise"),
-    ("SDWAN", "SD-WAN", "enterprise"),
-    ("BGP", "BGP Routing", "enterprise"),
-    ("ENTERPRISE_ROUTING", "Enterprise Routing", "enterprise"),
-    ("SWITCHING", "Switching", "enterprise"),
-    ("MICROWAVE", "Microwave", "tower"),
-    ("TOWER_RF", "Tower RF", "tower"),
-    ("LTE_4G", "4G LTE", "tower"),
-    ("NR_5G", "5G NR", "tower"),
-    ("DWDM", "DWDM", "core"),
-    ("CORE_TRANSPORT", "Core Transport", "core"),
-    ("NOC_OPS", "NOC Operations", "core"),
-    ("POWER_SYSTEMS", "Power Systems", "power"),
-    ("BATTERY_DC", "Battery / DC", "power"),
-    ("INSTALL_RESIDENTIAL", "Residential Install", "general"),
-    ("CPE_CONFIG", "CPE Configuration", "general"),
-]
-
-PARTS = [
-    ("FPC-SC-2M", "Fibre Patch Cord SC 2m", "fiber"),
-    ("ONT-XG-440", "ONT XG-440", "fiber"),
-    ("SPLICE-TRAY-12", "Splice Tray 12", "fiber"),
-    ("SFP-10G-LR", "SFP+ 10G LR", "enterprise"),
-    ("SFP-1G-SX", "SFP 1G SX", "enterprise"),
-    ("RTR-ENT-X", "Enterprise Router X", "enterprise"),
-    ("RF-JUMPER-1M", "RF Jumper 1m", "tower"),
-    ("RRU-MOD-5G", "5G RRU Module", "tower"),
-    ("ANT-PANEL-65", "Antenna Panel 65deg", "tower"),
-    ("CPE-RTR-AX", "CPE Router AX", "general"),
-    ("WIFI-EXT-AX", "Wi-Fi Extender AX", "general"),
-    ("BATT-48V-100", "48V 100Ah Battery", "power"),
-    ("PSU-DC-2KW", "DC PSU 2kW", "power"),
-    ("DWDM-CARD-100", "DWDM 100G Card", "core"),
-    ("PATCH-LC-1M", "LC Patch 1m", "fiber"),
-]
-
-TIERS = ["healthcare", "emergency", "banking", "government", "enterprise", "premium", "standard"]
-CRITICALITY = {
-    "healthcare": 1.00, "emergency": 1.00, "banking": 0.85, "government": 0.75,
-    "enterprise": 0.65, "premium": 0.55, "standard": 0.40,
-}
-SLA_MATRIX = {  # (response_mins, restore_mins) per priority, scaled by tier weight
-    "P1": (240, 1440), "P2": (480, 2160), "P3": (1440, 4320), "P4": (2880, 8640),
-}
-
-ZONES = [
-    ("DE-MUC-01", 48.137, 11.575),
-    ("DE-MUC-02", 48.150, 11.580),
-    ("DE-BER-03", 52.520, 13.405),
-    ("FR-PAR-04", 48.857, 2.352),
-    ("FR-LYO-05", 45.764, 4.835),
-]
-
-CATEGORY_SKILLS = {
-    "fiber": ["FTTH_CERTIFIED", "OTDR", "GPON", "FIBER_SPLICING"],
-    "enterprise": ["MPLS", "SDWAN", "BGP", "ENTERPRISE_ROUTING", "SWITCHING"],
-    "tower": ["TOWER_RF", "NR_5G", "LTE_4G", "MICROWAVE"],
-    "core": ["DWDM", "CORE_TRANSPORT", "NOC_OPS"],
-    "power": ["POWER_SYSTEMS", "BATTERY_DC"],
-    "general": ["INSTALL_RESIDENTIAL", "CPE_CONFIG"],
-}
-CATEGORY_PARTS = {
-    "fiber": ["FPC-SC-2M", "ONT-XG-440", "PATCH-LC-1M"],
-    "enterprise": ["SFP-10G-LR", "SFP-1G-SX"],
-    "tower": ["RF-JUMPER-1M", "RRU-MOD-5G"],
-    "core": ["DWDM-CARD-100"],
-    "power": ["BATT-48V-100", "PSU-DC-2KW"],
-    "general": ["CPE-RTR-AX", "WIFI-EXT-AX"],
-}
-
-RAW_TEMPLATES = {
-    "fiber": [
-        "Internet aus, rotes LOS-Licht am Glasfaser-Kästchen.",
-        "Kein Internet seit heute Morgen, rotes Licht am ONT. Dringend!",
-        "Pas d'internet, voyant rouge (LOS) sur la box fibre.",
-        "Fibre down, red LOS light on the ONT, total outage.",
-    ],
-    "enterprise": [
-        "MPLS circuit down at HQ, all branch connectivity lost.",
-        "Enterprise leased line outage, BGP session dropped.",
-        "SD-WAN site offline, failover not working.",
-    ],
-    "tower": [
-        "Tower site degraded, 5G cell not broadcasting, RF alarm.",
-        "4G coverage dropped near the mast, antenna issue suspected.",
-    ],
-    "general": [
-        "Internet slow and dropping intermittently in the evenings.",
-        "Langsames Internet, WLAN bricht ab.",
-        "Connexion lente et instable, ça coupe souvent.",
-    ],
-}
-
-CHANNELS = ["web", "ivr", "email", "chatbot", "noc"]
-
+# All industry vocabulary (skills, parts, zones, SLA, criticality, alarm texts,
+# branding) comes from the active domain pack — switch with the DOMAIN env var.
+DOMAIN = get_domain()
 
 def _jitter(base: float, spread: float = 0.05) -> float:
     return round(base + random.uniform(-spread, spread), 5)
@@ -147,20 +50,20 @@ def wipe(db) -> None:
 
 def seed_reference(db) -> dict:
     skills = {}
-    for code, name, cat in SKILLS:
+    for code, name, cat in DOMAIN.skills:
         s = models.Skill(code=code, name=name, category=cat)
         db.add(s)
         skills[code] = s
     parts = {}
-    for code, name, cat in PARTS:
+    for code, name, cat in DOMAIN.parts:
         p = models.PartsCatalog(code=code, name=name, category=cat)
         db.add(p)
         parts[code] = p
-    for tier, w in CRITICALITY.items():
+    for tier, w in DOMAIN.criticality.items():
         db.add(models.CriticalityWeight(customer_tier=tier, weight=w))
-    for tier in TIERS:
-        for pri, (resp, restore) in SLA_MATRIX.items():
-            scale = 0.5 + (1.0 - CRITICALITY[tier]) * 0.8  # stricter SLA for critical tiers
+    for tier in DOMAIN.tiers:
+        for pri, (resp, restore) in DOMAIN.sla_matrix.items():
+            scale = 0.5 + (1.0 - DOMAIN.criticality[tier]) * 0.8  # stricter SLA for critical tiers
             db.add(models.SLAPolicy(
                 customer_tier=tier, priority=pri,
                 response_mins=int(resp * scale), restore_mins=int(restore * scale),
@@ -172,27 +75,20 @@ def seed_reference(db) -> dict:
 def seed_customers_sites(db) -> list[models.Site]:
     sites = []
     for _ in range(30):
-        tier = random.choices(TIERS, weights=[5, 4, 8, 6, 12, 15, 50])[0]
-        cust = models.Customer(name=fake.company(), tier=tier)
+        tier = random.choices(DOMAIN.tiers, weights=DOMAIN.tier_weights)[0]
+        cust = models.Customer(name=random.choice(DOMAIN.customer_names), tier=tier)
         db.add(cust)
         db.flush()
         n_sites = random.randint(1, 2)
         for _ in range(n_sites):
-            zone, zlat, zlng = random.choice(ZONES)
-            backhaul = random.random() < 0.18
-            downstream = random.randint(1, 5) if tier in ("standard", "premium") else random.randint(40, 600)
-            if backhaul:
-                downstream = max(downstream, random.randint(200, 900))
-            equip = random.choice([
-                [{"type": "ONT", "model": "XG-440"}],
-                [{"type": "OLT", "model": "GPON-16"}],
-                [{"type": "MPLS_PE", "model": "ASR-9k"}],
-                [{"type": "TOWER", "model": "5G-RRU"}],
-            ])
+            zone, zlat, zlng = random.choice(DOMAIN.zones)
+            critical_node = random.random() < DOMAIN.critical_node_prob
+            magnitude = DOMAIN.magnitude_fn(tier, critical_node)
+            equip = random.choice(DOMAIN.asset_types)
             site = models.Site(
-                customer_id=cust.id, address=fake.street_address(), zone=zone,
+                customer_id=cust.id, address=DOMAIN.address_fn(), zone=zone,
                 lat=_jitter(zlat), lng=_jitter(zlng), equipment=equip,
-                downstream_customers=downstream, is_backhaul=backhaul,
+                downstream_customers=magnitude, is_backhaul=critical_node,
             )
             db.add(site)
             sites.append(site)
@@ -205,18 +101,25 @@ def seed_technicians(db, ref: dict) -> list[models.Technician]:
     skills = ref["skills"]
     parts = ref["parts"]
     wide_shift = (time(6, 0), time(22, 0))
+    cat_names = [c for c, _ in DOMAIN.tech_categories]
+    n_zones = len(DOMAIN.zones)
     for i in range(50):
-        zone, zlat, zlng = ZONES[i % len(ZONES)]
-        # Bias each tech to a primary category; ~40% fiber so the LOS demo bites.
-        primary = random.choices(
-            ["fiber", "enterprise", "tower", "general", "core", "power"],
-            weights=[40, 18, 14, 18, 5, 5],
-        )[0]
+        zone, zlat, zlng = DOMAIN.zones[i % n_zones]
+        # Guarantee every zone is staffed with at least one technician of every
+        # category, so any fault type is dispatchable in any zone (no "0 eligible"
+        # on a hero ticket). With ~10 techs/zone and ≤6 categories, the first pass
+        # of slots covers all categories; the rest add depth to the heavier ones.
+        slot = i // n_zones
+        primary = cat_names[slot % len(cat_names)]
+        # The first coverage pass per zone (one tech per category) is always active,
+        # so every zone keeps a live specialist of every category even after the
+        # ~6% inactive roll applied to the extra depth techs.
+        is_active = True if slot < len(cat_names) else (random.random() > 0.06)
         tech = models.Technician(
             name=fake.name(), zone=zone,
             home_lat=_jitter(zlat), home_lng=_jitter(zlng),
             shift_start=wide_shift[0], shift_end=wide_shift[1],
-            active=random.random() > 0.06,  # a few inactive for realism
+            active=is_active,  # guaranteed-coverage techs active; extras add realism
             ftf_rate=round(random.uniform(0.74, 0.92), 3),
             tech_ftf={primary: round(random.uniform(0.85, 0.97), 3)},
             avg_rating=round(random.uniform(3.6, 4.9), 2),
@@ -225,16 +128,16 @@ def seed_technicians(db, ref: dict) -> list[models.Technician]:
         db.add(tech)
         db.flush()
         # skills: all of primary category + a couple cross-skills
-        codes = set(CATEGORY_SKILLS[primary])
+        codes = set(DOMAIN.category_skills[primary])
         for _ in range(random.randint(0, 2)):
-            codes.add(random.choice([c for c, _, _ in SKILLS]))
+            codes.add(random.choice([c for c, _, _ in DOMAIN.skills]))
         for code in codes:
             db.add(models.TechnicianSkill(
                 technician_id=tech.id, skill_id=skills[code].id,
                 certified=True, proficiency=random.randint(3, 5),
             ))
-        # van inventory: primary-category parts + a generic
-        van = set(CATEGORY_PARTS.get(primary, [])) | {"CPE-RTR-AX"}
+        # van inventory: primary-category parts + a generic part every tech carries
+        van = set(DOMAIN.category_parts.get(primary, [])) | {DOMAIN.generic_van_part}
         for code in van:
             db.add(models.VanInventory(technician_id=tech.id, part_id=parts[code].id, qty=random.randint(1, 4)))
         techs.append(tech)
@@ -245,12 +148,29 @@ def seed_technicians(db, ref: dict) -> list[models.Technician]:
 def seed_work_orders(db, sites: list[models.Site]) -> list[models.WorkOrder]:
     wos = []
     now = datetime.now(timezone.utc)
-    # Flagship German LOS ticket in DE-MUC-01 (residential) for the demo.
-    muc_res = [s for s in sites if s.zone == "DE-MUC-01"]
-    flagship_site = muc_res[0] if muc_res else sites[0]
+    cat_names = [c for c, _ in DOMAIN.wo_categories]
+    cat_weights = [w for _, w in DOMAIN.wo_categories]
+    chan_names = [c for c, _ in DOMAIN.channels]
+    chan_weights = [w for _, w in DOMAIN.channels]
+
+    # Flagship hero ticket (e.g. German LOS for telecom, inverter high-temp for renewable).
+    fz = DOMAIN.flagship["zone"]
+    flagship_pool = [s for s in sites if s.zone == fz]
+    flagship_site = flagship_pool[0] if flagship_pool else sites[0]
+    # Make the hero ticket land on a named, top-criticality account (e.g. Al Razi
+    # Hospital / Vena Solar APAC-01) so the demo's customer, impact + SLA read right.
+    flag_cust = db.get(models.Customer, flagship_site.customer_id)
+    if flag_cust:
+        flag_cust.tier = DOMAIN.tiers[0]
+        if DOMAIN.flagship.get("customer"):
+            flag_cust.name = DOMAIN.flagship["customer"]
+    # Scale the hero site to its (now top) criticality so the impact reads big and
+    # it registers as a critical / life-safety node.
+    flagship_site.is_backhaul = True
+    flagship_site.downstream_customers = DOMAIN.magnitude_fn(DOMAIN.tiers[0], True)
     flagship = models.WorkOrder(
-        site_id=flagship_site.id, source_channel="web",
-        raw_text="Internet aus, rotes LOS-Licht am Glasfaser-Kästchen. Schon zum zweiten Mal diesen Monat.",
+        site_id=flagship_site.id, source_channel=chan_names[0],
+        raw_text=DOMAIN.flagship["raw_text"],
         status="received", created_at=now - timedelta(minutes=20),
     )
     db.add(flagship)
@@ -258,9 +178,9 @@ def seed_work_orders(db, sites: list[models.Site]) -> list[models.WorkOrder]:
 
     for _ in range(199):
         site = random.choice(sites)
-        cat = random.choices(["fiber", "enterprise", "tower", "general"], weights=[40, 18, 14, 28])[0]
-        raw = random.choice(RAW_TEMPLATES[cat])
-        channel = random.choices(CHANNELS, weights=[40, 18, 18, 16, 8])[0]
+        cat = random.choices(cat_names, weights=cat_weights)[0]
+        raw = random.choice(DOMAIN.raw_templates[cat])
+        channel = random.choices(chan_names, weights=chan_weights)[0]
         age = timedelta(minutes=random.randint(5, 60 * 18))
         wo = models.WorkOrder(
             site_id=site.id, source_channel=channel, raw_text=raw,
@@ -291,29 +211,33 @@ def understand_subset(db, wos: list[models.WorkOrder], fraction: float = 0.72) -
 
 def seed_alarms(db, sites: list[models.Site]) -> list[models.WorkOrder]:
     now = datetime.now(timezone.utc)
-    # Mass-outage cluster: 6 co-located alarms in DE-MUC-01 within ~90s.
-    muc = [s for s in sites if s.zone == "DE-MUC-01"]
-    target = muc[0] if muc else sites[0]
+    cluster = DOMAIN.outage_cluster
+    czone = cluster["zone"]
+    # Mass-outage cluster: 6 co-located alarms in the hero zone within ~90s.
+    pool = [s for s in sites if s.zone == czone]
+    target = pool[0] if pool else sites[0]
     for i in range(6):
         db.add(models.NetworkAlarm(
-            alarm_type="FIBER_BREAK" if i == 0 else "LOS", zone="DE-MUC-01",
+            alarm_type=cluster["primary_alarm"] if i == 0 else cluster["secondary_alarm"], zone=czone,
             site_id=target.id, raised_at=now - timedelta(seconds=90 - i * 12),
         ))
-    # Co-timed customer complaints so the cluster surfaces as a linked incident
+    # Co-timed complaints/alarms so the cluster surfaces as a linked incident
     # (the correlation worker writes parent_incident_id onto work orders).
+    texts = cluster["raw_texts"]
+    chan_names = [c for c, _ in DOMAIN.channels]
     cluster_wos: list[models.WorkOrder] = []
     for j in range(3):
         wo = models.WorkOrder(
             site_id=target.id,
-            source_channel="web" if j == 0 else ("ivr" if j == 1 else "chatbot"),
-            raw_text="Internet aus, rotes LOS-Licht am Glasfaser-Kästchen." if j % 2 == 0 else "No internet, red light on the fibre box.",
+            source_channel=chan_names[j % len(chan_names)],
+            raw_text=texts[j % len(texts)],
             status="received",
             created_at=now - timedelta(seconds=80 - j * 15),
         )
         db.add(wo)
         cluster_wos.append(wo)
-    # A couple of ordinary, unrelated alarms.
-    for z, _, _ in random.sample(ZONES, 2):
+    # A couple of ordinary, unrelated alarms (noise).
+    for z, _, _ in random.sample(DOMAIN.zones, 2):
         db.add(models.NetworkAlarm(alarm_type="POWER_FAIL", zone=z, raised_at=now - timedelta(minutes=random.randint(20, 90))))
     db.commit()
     return cluster_wos
@@ -364,6 +288,13 @@ def seed_history(db, wos: list[models.WorkOrder], techs: list[models.Technician]
 
 
 def main() -> None:
+    # Refresh the active domain + reset the RNG so each run (incl. the in-app
+    # demo switcher calling this repeatedly) is deterministic for the chosen pack.
+    global DOMAIN
+    DOMAIN = get_domain()
+    random.seed(SEED)
+    Faker.seed(SEED)
+    print(f"Seeding domain: {DOMAIN.key}")
     engine()  # build engine
     Base.metadata.create_all(engine())
     with SessionLocal() as db:

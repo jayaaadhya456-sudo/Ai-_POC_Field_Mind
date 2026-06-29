@@ -113,12 +113,14 @@ CI (`.github/workflows/ci.yml`) runs all of this on every push.
 
 | Key | Default | Notes |
 |---|---|---|
+| `DOMAIN` | `telecom` | industry pack — `telecom` · `renewable` (Vena) · `facilities` (Alghanim). Switch and re-seed to re-skin the whole product |
 | `LLM_MODE` | `stub` | `stub` (offline) · `anthropic` (set `ANTHROPIC_API_KEY`) · `ollama` |
 | `AUTO_CREATE_TABLES` | `true` | set `false` in prod and rely on Alembic |
 | `CORS_ORIGINS` | `*` | comma-separated allowlist in prod |
 | `RATE_LIMIT_PER_MIN` | `0` | 0 = off; e.g. `120` to cap req/min/IP |
 | `USE_GOOGLE_MAPS` | `false` | haversine fallback by default |
 | `DEMO_MODE` | `true` | enables demo controllers + demo-login fallback |
+| `AUTO_REASSIGN_ON_DECLINE` | `true` | on decline/no-ack, auto-assign the next-best eligible technician down the ranking; `false` returns the job to the queue |
 
 ## Honest production boundary
 

@@ -1,10 +1,12 @@
 import { login } from "@/lib/auth";
+import { useConfig } from "@/lib/useConfig";
 import { Radio } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 export function LoginPage() {
   const nav = useNavigate();
+  const { brand } = useConfig();
   const [email, setEmail] = useState("demo@fieldmind.local");
   const [password, setPassword] = useState("demo");
   const [error, setError] = useState<string | null>(null);
@@ -30,8 +32,8 @@ export function LoginPage() {
         <div className="mb-6 flex items-center gap-2">
           <Radio className="h-7 w-7 text-brand" />
           <div>
-            <div className="text-lg font-bold text-slate-800">FieldMind</div>
-            <div className="text-xs text-slate-400">AI Dispatch — dispatcher sign-in</div>
+            <div className="text-lg font-bold text-slate-800">{brand.name}</div>
+            <div className="text-xs text-slate-400">{brand.tagline} — dispatcher sign-in</div>
           </div>
         </div>
         <label className="mb-1 block text-xs font-medium text-slate-500">Email</label>

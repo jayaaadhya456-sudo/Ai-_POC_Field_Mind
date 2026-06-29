@@ -135,6 +135,7 @@ def _triage_response(work_order_id: str, source_channel: str, language: str, rea
             "est_duration_min": {"value": 90, "range": [60, 120], "confidence": 0.2},
             "spare_parts": [],
             "network_impact": {},
+            "impact": {"headline": "Needs human triage", "severity": "low", "factors": []},
             "repeat_failure_probability": 0.0,
             "dispatch_readiness": {"score": 0.0, "blockers": [reason]},
             "flags": ["needs_human_triage"],

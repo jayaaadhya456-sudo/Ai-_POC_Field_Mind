@@ -1,5 +1,6 @@
 import { Dashboard } from "@/lib/api";
 import { ago, eur } from "@/lib/format";
+import { useConfig } from "@/lib/useConfig";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDownRight, ArrowUpRight, TrendingUp } from "lucide-react";
 
@@ -19,6 +20,7 @@ function fmt(v: number, unit: string): string {
 }
 
 export function MetricsPage() {
+  const { brand } = useConfig();
   const { data, isLoading } = useQuery({ queryKey: ["metrics"], queryFn: () => Dashboard.metrics(), refetchInterval: 8000 });
   if (isLoading || !data) return <div className="p-6 text-slate-400">Loading…</div>;
 
@@ -30,7 +32,7 @@ export function MetricsPage() {
       {/* headline */}
       <div className="mb-6 flex items-center justify-between rounded-2xl bg-gradient-to-r from-brand to-brand-dark p-6 text-white">
         <div>
-          <div className="flex items-center gap-2 text-sm opacity-80"><TrendingUp className="h-4 w-4" /> Truck-roll cost saved</div>
+          <div className="flex items-center gap-2 text-sm opacity-80"><TrendingUp className="h-4 w-4" /> {brand.kpi_label}</div>
           <div className="mt-1 text-4xl font-bold">{eur(data.truck_roll_cost_saved_eur_month)}<span className="text-lg font-normal opacity-80"> / month</span></div>
         </div>
         <div className="text-right text-sm opacity-90">

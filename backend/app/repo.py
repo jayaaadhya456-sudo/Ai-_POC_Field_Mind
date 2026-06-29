@@ -13,25 +13,17 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import models
-
-# skill code -> category (mirrors docs/03 §3 taxonomy)
-SKILL_CATEGORY: dict[str, str] = {
-    "FTTH_CERTIFIED": "fiber", "GPON": "fiber", "OTDR": "fiber", "FIBER_SPLICING": "fiber",
-    "MPLS": "enterprise", "SDWAN": "enterprise", "BGP": "enterprise",
-    "ENTERPRISE_ROUTING": "enterprise", "SWITCHING": "enterprise",
-    "MICROWAVE": "tower", "TOWER_RF": "tower", "LTE_4G": "tower", "NR_5G": "tower",
-    "DWDM": "core", "CORE_TRANSPORT": "core", "NOC_OPS": "core",
-    "POWER_SYSTEMS": "power", "BATTERY_DC": "power",
-    "INSTALL_RESIDENTIAL": "general", "CPE_CONFIG": "general",
-}
+from app.domains import get_domain
 
 ACTIVE_STATES = ("proposed", "notified", "accepted", "en_route", "on_site")
 
 
 def job_category_for(required_skills: list[str]) -> str:
+    """Skill-code -> category for the active domain pack (drives the FTF subscore)."""
+    skill_category = get_domain().skill_to_category()
     for code in required_skills:
-        if code in SKILL_CATEGORY:
-            return SKILL_CATEGORY[code]
+        if code in skill_category:
+            return skill_category[code]
     return "general"
 
 
@@ -105,6 +97,7 @@ def build_wo_dict(db: Session, wo: models.WorkOrder) -> dict:
         "required_skills": required,
         "spare_parts": parts,
         "customer_tier": customer.tier if customer else "standard",
+        "criticality_weights": get_domain().criticality,
         "priority": priority,
         "est_duration_min": est,
         "restore_deadline": created + timedelta(minutes=restore_mins),

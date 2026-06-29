@@ -1,4 +1,5 @@
 import { email, logout, role } from "@/lib/auth";
+import { useConfig } from "@/lib/useConfig";
 import { AlertTriangle, BarChart3, CalendarRange, Inbox, LogOut, Radio } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 
@@ -11,13 +12,14 @@ const NAV = [
 
 export function Sidebar() {
   const nav = useNavigate();
+  const { brand } = useConfig();
   return (
     <aside className="flex w-56 shrink-0 flex-col border-r border-slate-200 bg-white">
       <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-4">
         <Radio className="h-6 w-6 text-brand" />
         <div>
-          <div className="text-sm font-bold leading-tight text-slate-800">FieldMind</div>
-          <div className="text-[11px] leading-tight text-slate-400">AI Dispatch</div>
+          <div className="text-sm font-bold leading-tight text-slate-800">{brand.name}</div>
+          <div className="text-[11px] leading-tight text-slate-400">{brand.tagline}</div>
         </div>
       </div>
       <nav className="flex-1 space-y-1 p-2">

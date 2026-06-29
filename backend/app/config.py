@@ -41,11 +41,19 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(default="dev-secret-change-in-production")
     jwt_expire_seconds: int = Field(default=3600)
 
+    # Domain pack — selects the industry vocabulary/rules/branding (one product,
+    # re-skinned per client). "telecom" (default) | "renewable" | "facilities".
+    domain: str = Field(default="telecom")
+
     # Behaviour
     optimizer_seed: int = Field(default=42)
     truck_roll_cost_eur: float = Field(default=230.0)
     demo_mode: bool = Field(default=True)
     tz: str = Field(default="UTC")
+    # When a technician declines / no-acks, immediately re-run the deterministic
+    # dispatcher and assign the next-best eligible technician down the ranking.
+    # False = legacy behaviour (job returns to the dispatch queue for manual action).
+    auto_reassign_on_decline: bool = Field(default=True)
 
     # Production toggles
     auto_create_tables: bool = Field(default=True)  # dev convenience; set False in prod (use Alembic)
