@@ -24,8 +24,8 @@ manual `.env`; the compose file ships with sensible defaults.
 
 ```bash
 # 1. clone
-git clone https://github.com/Suraj00007/AI--POC.git
-cd AI--POC
+git clone https://github.com/Suraj00007/FieldMind-AI-POC-.git
+cd FieldMind-AI-POC-
 
 # 2. start the whole stack (Postgres + Redis + API + workers + frontend)
 docker compose --profile app up -d --build
@@ -138,7 +138,7 @@ CI (`.github/workflows/ci.yml`) runs all of this on every push.
 ## Project structure
 
 ```
-AI--POC/
+FieldMind-AI-POC-/
 ├── docker-compose.yml          # Postgres + Redis (default) · full stack (--profile app)
 ├── backend/                    # FastAPI + optimiser + agents + workers + Alembic + tests
 │   ├── app/
